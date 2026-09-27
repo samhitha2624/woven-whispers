@@ -1,26 +1,38 @@
 @import "tailwindcss";
 
+/* Palette taken from the Woven Whispers logo: blush cream, deep espresso brown and rose gold. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #2b1d17;
+  --muted: #76665d;
+  --cream: #fcf8f4;
+  --sand: #f6ebe3;
+  --surface: #ffffff;
+  --line: #ecdfd6;
+  --rose: #c89180; /* decorative only; too light for text */
+  --accent: #9d5e4d; /* rose gold, darkened to pass text contrast */
+  --accent-dark: #7b4739;
+  --accent-soft: #f8ebe5;
+  --radius: 4px;
 }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { background: var(--cream); color: var(--ink); font-family: var(--font-body), Arial, sans-serif; margin: 0; -webkit-font-smoothing: antialiased; }
+button, a { color: inherit; font: inherit; }
+button { cursor: pointer; }
+a { text-decoration: none; }
+h1, h2 { font-family: var(--font-display), Georgia, serif; font-weight: 400; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+/* Placeholder shown by components/SafeImage.tsx when a photo is missing or fails to load. */
+.image-fallback { align-items: center; background: repeating-linear-gradient(135deg, var(--sand) 0 12px, #f1e3d9 12px 24px); color: var(--muted); display: flex; font-size: 11px; height: 100%; inset: 0; justify-content: center; letter-spacing: .06em; position: absolute; text-align: center; text-transform: uppercase; width: 100%; }
+.image-fallback > span { background: rgba(255,255,255,.75); border-radius: 2px; padding: 4px 8px; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Logo lockup shared by the storefront and admin (see components/Brand.tsx). */
+.brand { align-items: center; color: var(--ink); display: inline-flex; gap: 12px; white-space: nowrap; }
+.brand img { border-radius: 50%; box-shadow: 0 0 0 1px var(--line); height: 44px; width: 44px; }
+.brand span { font-family: var(--font-display), Georgia, serif; font-size: 19px; letter-spacing: .2em; text-transform: uppercase; }
+@media (max-width: 800px) {
+  .brand { gap: 10px; }
+  .brand img { height: 36px; width: 36px; }
+  .brand span { font-size: 15px; letter-spacing: .16em; }
 }
