@@ -14,3 +14,4 @@ export async function GET() {
     return NextResponse.json({ error: "Could not load products." }, { status: 503 });
   }
 }
+
