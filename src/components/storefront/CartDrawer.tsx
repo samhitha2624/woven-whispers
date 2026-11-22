@@ -76,7 +76,7 @@ export default function CartDrawer({ cart, notice, onClose, onQuantity, onRemove
               {blocked > 0 && <p className="cart-issue">{blocked === 1 ? "1 item needs" : `${blocked} items need`} your attention before checkout.</p>}
               {orderable.length > 0 && <PriceBreakdown totals={totals} showFreeShippingProgress />}
               <button className="primary-button full-width" onClick={onCheckout} disabled={blocked > 0 || orderable.length === 0}>Checkout<ArrowIcon /></button>
-              <p className="checkout-disclaimer">Sample store: no payment is taken.</p>
+              <p className="checkout-disclaimer">Pay securely with UPI, cards, netbanking or wallets via Razorpay, or cash on delivery.</p>
             </div>
           </>
         )}

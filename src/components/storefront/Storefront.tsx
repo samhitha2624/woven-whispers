@@ -155,7 +155,7 @@ export default function Storefront({ products: catalog, catalogStatus = "ok", se
     setCart((current) => current.filter((item) => !(item.id === id && item.size === selectedSize)));
   }
 
-  const grid = <div className="product-grid">{visible.map((item) => <ProductCard key={item.id} product={item} onSelect={setSelected} />)}</div>;
+  const grid = <div className="product-grid">{visible.map((item, index) => <ProductCard key={item.id} product={item} onSelect={setSelected} eager={index < 4} />)}</div>;
   const pageTitle = department === "All" ? "All clothing" : department === "Girls" ? "Girls' clothing" : "Women's clothing";
   const loadError = catalogStatus === "error";
   const noProducts = !loadError && catalog.length === 0;
@@ -250,7 +250,7 @@ export default function Storefront({ products: catalog, catalogStatus = "ok", se
               </div>
             </div>
             <div className="hero-media">
-              <SafeImage src={settings.heroImage} alt={settings.heroImageAlt} fallbackLabel="" fill priority sizes="(max-width: 900px) 100vw, 55vw" />
+              <SafeImage src={settings.heroImage} alt={settings.heroImageAlt} fallbackLabel="" fill preload sizes="(max-width: 900px) 100vw, 55vw" />
             </div>
           </section>
 

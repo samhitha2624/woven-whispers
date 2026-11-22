@@ -9,6 +9,8 @@ import { auth } from "@/lib/firebase/client";
 import { CATEGORIES, SIZE_PRESETS, isCategory } from "@/lib/catalog/taxonomy";
 import { DEPARTMENTS, PRODUCT_LIMITS, TAG_SUGGESTIONS, isDepartment, isDisplayable, type Product } from "@/lib/catalog/types";
 import { discountPercent, formatINR } from "@/lib/money";
+import { PAYMENT_STATUS_LABELS, describePayment, type PaymentRecord } from "@/lib/payment";
+import { ORDER_STATUSES } from "@/lib/orders";
 import ImageGalleryEditor from "./ImageGalleryEditor";
 import StorefrontPanel from "./StorefrontPanel";
 import "./admin.css";
@@ -16,9 +18,13 @@ import "./admin.css";
 type Order = {
   id: string; customerEmail?: string; customerName?: string; phone?: string;
   address?: { line1?: string; city?: string; state?: string; pincode?: string; postalCode?: string; country?: string };
-  mrpTotal?: number; discount?: number; subtotal?: number; shipping?: number; total?: number; status?: string; stockDeducted?: boolean; paymentStatus?: string; demo?: boolean; createdAt?: string | null;
+  mrpTotal?: number; discount?: number; subtotal?: number; shipping?: number; total?: number; status?: string; stockDeducted?: boolean; paymentStatus?: string; payment?: PaymentRecord & { transactionId?: string | null }; razorpayOrderId?: string; paidAfterCancel?: boolean; demo?: boolean; createdAt?: string | null;
   items?: Array<{ name?: string; size?: string; quantity?: number; unitPrice?: number; unitMrp?: number }>;
 };
+/** Payment status for the admin, flagging paid orders that were cancelled (refund them in the Razorpay dashboard). */
+const paymentStatusLabel = (order: Order) =>
+  order.status === "cancelled" && order.paymentStatus === "paid" && order.payment?.method === "razorpay" ? "Refund due" : PAYMENT_STATUS_LABELS[order.paymentStatus ?? ""] ?? order.paymentStatus ?? "Unknown";
+
 /** `mrp` is kept as text while editing so the field can be left empty (no discount). */
 type ProductDraft = Omit<Product, "id" | "sizes" | "image" | "mrp" | "tag"> & { sizes: string; mrp: string; tag: string };
 type Tab = "overview" | "products" | "storefront" | "orders";
@@ -31,7 +37,6 @@ const sizePresets = [
   { label: "Free Size", sizes: SIZE_PRESETS.free },
   { label: "Girls 2–13Y", sizes: SIZE_PRESETS.girls },
 ];
-const ORDER_STATUSES = ["pending", "processing", "shipped", "delivered", "cancelled"];
 
 export default function AdminDashboard() {
   const [user, setUser] = useState<User | null>(null);
@@ -260,7 +265,7 @@ export default function AdminDashboard() {
           {tab === "orders" && (
             <div className="admin-panel">
               <h2>All orders ({orders.length})</h2>
-              <p>Orders deduct stock when placed. Cancelling an order returns its items to stock. No payment is collected (sample store).</p>
+              <p>Orders deduct stock when placed. Cancelling an order returns its items to stock. Online payments go through Razorpay and are marked paid once verified. Unpaid online orders are cancelled after 30 minutes and their stock returned. Refund cancelled paid orders from the Razorpay dashboard.</p>
               {orders.length ? <OrderTable orders={orders} onStatus={updateOrder} /> : <div className="admin-empty">No orders to display.</div>}
             </div>
           )}
@@ -287,14 +292,14 @@ function OrderTable({ orders, onStatus }: { orders: Order[]; onStatus: (id: stri
                     <p><b>Ship to:</b> {[order.address?.line1, order.address?.city, order.address?.state, order.address?.pincode ?? order.address?.postalCode, order.address?.country].filter(Boolean).join(", ")}</p>
                     <p><b>Items:</b> {order.items?.map((item) => `${item.name} (${item.size}) × ${item.quantity}`).join(", ")}</p>
                     <p>{Number(order.discount) > 0 && <><b>MRP:</b> {formatINR(Number(order.mrpTotal) || 0)} · <b>Discount:</b> −{formatINR(Number(order.discount))} · </>}<b>Subtotal:</b> {formatINR(Number(order.subtotal) || 0)} · <b>Delivery:</b> {Number(order.shipping) ? formatINR(Number(order.shipping)) : "Free"} · <b>Total:</b> {formatINR(Number(order.total) || 0)}</p>
-                    <p><b>Payment:</b> {order.paymentStatus ?? "Unknown"}{order.demo ? " · Sample order" : ""}</p>
+                    <p><b>Payment:</b> {paymentStatusLabel(order)}{order.payment ? <> · {describePayment(order.payment)}</> : null}{order.payment?.transactionId ? <> · <b>Payment ID:</b> {order.payment.transactionId}</> : null}{order.razorpayOrderId ? <> · <b>Razorpay order:</b> {order.razorpayOrderId}</> : null}{order.demo ? " · Demo order" : ""}</p>
                   </div>
                 </details>
               </td>
               <td>{order.customerName || order.customerEmail || "—"}</td>
               <td>{order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-IN") : "—"}</td>
               <td>{order.items?.reduce((sum, item) => sum + (item.quantity ?? 0), 0) ?? "—"}</td>
-              <td>{formatINR(Number(order.total) || 0)}</td>
+              <td>{formatINR(Number(order.total) || 0)}<br /><small>{paymentStatusLabel(order)}</small></td>
               <td>
                 <select value={order.status ?? "pending"} onChange={(event) => onStatus(order.id, event.target.value)}>
                   {ORDER_STATUSES.map((status) => <option key={status}>{status}</option>)}

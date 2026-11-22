@@ -1,6 +1,10 @@
 import { getAdminDb } from "@/lib/firebase/admin";
 import { INDIAN_STATES, isValidPincode, normalizeIndianMobile } from "@/lib/india";
 import { CURRENCY, calculateTotals, effectiveMrp } from "@/lib/money";
+import { orderReference } from "@/lib/orders";
+import { parsePayment } from "@/lib/payment";
+import { orderSummary, releaseUnpaidOrder } from "@/lib/server/payments";
+import { createRazorpayOrder, isRazorpayConfigured, razorpayKeyId } from "@/lib/server/razorpay";
 
 type RequestedItem = { id: string; size: string; quantity: number };
 class OrderValidationError extends Error {}
@@ -28,6 +32,11 @@ export async function POST(request: Request) {
   if (!Array.isArray(items) || items.length === 0 || items.length > 30 || items.some((item) => !item || typeof item.id !== "string" || !item.id || typeof item.size !== "string" || !item.size || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 20)) {
     return Response.json({ error: "Your bag has invalid items." }, { status: 400 });
   }
+  const { payment, error: paymentError } = parsePayment(body?.payment);
+  if (!payment) return Response.json({ error: paymentError }, { status: 400 });
+  const online = payment.method === "razorpay";
+  // Check before reserving any stock.
+  if (online && !isRazorpayConfigured()) return Response.json({ error: "Online payment isn't available right now. Please choose Cash on delivery." }, { status: 503 });
   const keys = items.map((item) => `${item.id}:${item.size}`);
   if (new Set(keys).size !== keys.length) return Response.json({ error: "Your bag has duplicate items." }, { status: 400 });
 
@@ -83,10 +92,13 @@ export async function POST(request: Request) {
         total: totals.total,
         currency: CURRENCY,
         status: "pending",
-        paymentStatus: "not_collected",
+        statusHistory: [{ status: "pending", at: new Date() }],
+        // Online orders hold their stock while the customer pays in Razorpay Checkout. They become "paid"
+        // only after the server verifies Razorpay's signature; unpaid ones are cancelled and the stock returned.
+        payment: { method: payment.method, transactionId: null, amount: totals.total },
+        paymentStatus: online ? "awaiting_payment" : "cod_pending",
         // Stock was deducted for this order; cancelling it in admin puts the stock back.
         stockDeducted: true,
-        demo: true,
         createdAt: new Date(),
       };
       for (const [id, quantity] of requested) {
@@ -95,10 +107,24 @@ export async function POST(request: Request) {
       transaction.create(orderRef, record);
       return record;
     });
-    return Response.json({ id: orderRef.id, status: order.status, items: order.items, itemCount: order.itemCount, mrpTotal: order.mrpTotal, discount: order.discount, subtotal: order.subtotal, shipping: order.shipping, total: order.total }, { status: 201 });
+    if (!online) return Response.json(orderSummary(orderRef.id, order), { status: 201 });
+
+    // Create the Razorpay order for the amount the server calculated. If Razorpay fails, give the stock back.
+    try {
+      const razorpayOrder = await createRazorpayOrder(Math.round(order.total * 100), orderRef.id, { orderId: orderRef.id, reference: orderReference(orderRef.id) });
+      await orderRef.update({ razorpayOrderId: razorpayOrder.id });
+      return Response.json({
+        ...orderSummary(orderRef.id, order),
+        razorpay: { keyId: razorpayKeyId(), orderId: razorpayOrder.id, amount: razorpayOrder.amount, currency: razorpayOrder.currency },
+      }, { status: 201 });
+    } catch (error) {
+      console.error("Creating the Razorpay order failed", error);
+      await releaseUnpaidOrder(db, orderRef.id).catch((releaseError) => console.error("Releasing unpaid order failed", orderRef.id, releaseError));
+      return Response.json({ error: "Online payment couldn't be started. Please try again, or choose Cash on delivery." }, { status: 502 });
+    }
   } catch (error) {
     if (error instanceof OrderValidationError) return Response.json({ error: error.message }, { status: 400 });
-    console.error("Sample order creation failed", error);
-    return Response.json({ error: "Could not place your sample order. Please try again." }, { status: 503 });
+    console.error("Order creation failed", error);
+    return Response.json({ error: "Could not place your order. Please try again." }, { status: 503 });
   }
 }

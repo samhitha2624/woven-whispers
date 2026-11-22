@@ -6,6 +6,8 @@ const r2Host = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  // Pin the project root: a stray package-lock.json in the home folder otherwise confuses Turbopack.
+  turbopack: { root: __dirname },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },

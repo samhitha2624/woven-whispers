@@ -27,6 +27,7 @@ export function SiteHeader({ bagCount = 0, onOpenBag }: { bagCount?: number; onO
           </nav>
           <Brand />
           <div className="header-actions">
+            <Link href="/track" className="header-link">Track order</Link>
             <Link href="/products#search" className="icon-button" aria-label="Search products"><SearchIcon /></Link>
             {onOpenBag && (
               <button className="icon-button bag-button" onClick={onOpenBag} aria-label={`Open bag with ${bagCount} items`}>
@@ -41,6 +42,7 @@ export function SiteHeader({ bagCount = 0, onOpenBag }: { bagCount?: number; onO
           <Link href={catalogHref("Women", "Sarees")}>Sarees</Link>
           <Link href={catalogHref("Women", "Kurtas & Kurtis")}>Kurtas</Link>
           <Link href="/products">Shop all</Link>
+          <Link href="/track">Track order</Link>
         </nav>
       </header>
     </>
@@ -73,6 +75,7 @@ export function SiteFooter() {
           <h4>Help</h4>
           <p>Free delivery above {formatINR(FREE_SHIPPING_MIN)}</p>
           <p>Shipping to all states &amp; UTs</p>
+          <Link href="/track">Track your order</Link>
           <Link href="/#story">Our story</Link>
           <Link href="/admin">Store admin</Link>
         </div>
