@@ -2,6 +2,8 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { INDIAN_STATES, isValidPincode, normalizeIndianMobile } from "@/lib/india";
 import { CURRENCY, calculateTotals, effectiveMrp } from "@/lib/money";
 import { orderReference } from "@/lib/orders";
+import { withDeliveryDefaults } from "@/lib/delivery";
+import { deliveryDoc } from "@/lib/server/storefront";
 import { parsePayment } from "@/lib/payment";
 import { orderSummary, releaseUnpaidOrder } from "@/lib/server/payments";
 import { createRazorpayOrder, isRazorpayConfigured, razorpayKeyId } from "@/lib/server/razorpay";
@@ -46,7 +48,9 @@ export async function POST(request: Request) {
   const orderRef = db.collection("orders").doc();
   try {
     const order = await db.runTransaction(async (transaction) => {
-      const snapshots = await transaction.getAll(...refs);
+      // Delivery settings are read in the same transaction, so the charge matches what the admin set.
+      const [deliverySnapshot, ...snapshots] = await transaction.getAll(deliveryDoc(db), ...refs);
+      const delivery = withDeliveryDefaults(deliverySnapshot.data());
       const products = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot]));
 
       const lines = items.map((item) => {
@@ -79,7 +83,7 @@ export async function POST(request: Request) {
         if (stock < quantity) throw new OrderValidationError(`Only ${stock} of ${product.name} left. Please reduce the quantity in your bag.`);
       }
 
-      const totals = calculateTotals(lines.map((line) => ({ price: line.unitPrice, mrp: line.unitMrp, quantity: line.quantity })));
+      const totals = calculateTotals(lines.map((line) => ({ price: line.unitPrice, mrp: line.unitMrp, quantity: line.quantity })), delivery);
       const record = {
         customerName: name, customerEmail: email, phone,
         address: { line1: address, city, state, pincode, country: "India" },

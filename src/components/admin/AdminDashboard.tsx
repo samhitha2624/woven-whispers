@@ -11,8 +11,10 @@ import { DEPARTMENTS, PRODUCT_LIMITS, TAG_SUGGESTIONS, isDepartment, isDisplayab
 import { discountPercent, formatINR } from "@/lib/money";
 import { PAYMENT_STATUS_LABELS, describePayment, type PaymentRecord } from "@/lib/payment";
 import { ORDER_STATUSES } from "@/lib/orders";
+import { ADMIN_IDLE_MINUTES } from "@/lib/admin-session";
 import ImageGalleryEditor from "./ImageGalleryEditor";
 import StorefrontPanel from "./StorefrontPanel";
+import DeliveryPanel from "./DeliveryPanel";
 import "./admin.css";
 
 type Order = {
@@ -27,7 +29,7 @@ const paymentStatusLabel = (order: Order) =>
 
 /** `mrp` is kept as text while editing so the field can be left empty (no discount). */
 type ProductDraft = Omit<Product, "id" | "sizes" | "image" | "mrp" | "tag"> & { sizes: string; mrp: string; tag: string };
-type Tab = "overview" | "products" | "storefront" | "orders";
+type Tab = "overview" | "products" | "storefront" | "delivery" | "orders";
 
 const blank: ProductDraft = { name: "", department: "Women", category: "", price: 0, mrp: "", tag: "", color: "", images: [], description: "", sizes: SIZE_PRESETS.women.join(", "), stock: 0, active: true, featured: false };
 const sizePresets = [
@@ -51,12 +53,27 @@ export default function AdminDashboard() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
+  /** Signs out with a reason shown on the sign-in screen. */
+  const endSession = useCallback(async (reason: string) => {
+    await signOut(auth).catch(() => undefined);
+    setMessage(reason);
+  }, []);
+
+  /** Throws the server's message; a rejected session (401) or non-admin account (403) also signs out. */
+  const check = useCallback(async (response: Response) => {
+    if (response.ok) return;
+    const data = await response.json().catch(() => ({}));
+    const error = data.error ?? "Request failed.";
+    if (response.status === 401 || response.status === 403) await endSession(error);
+    throw new Error(error);
+  }, [endSession]);
+
   const api = useCallback(async (path: string, init?: RequestInit) => {
     const token = await auth.currentUser?.getIdToken();
     const response = await fetch(path, { ...init, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}`, ...init?.headers } });
-    if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error ?? "Request failed."); }
+    await check(response);
     return response.status === 204 ? null : response.json();
-  }, []);
+  }, [check]);
 
   const load = useCallback(async () => {
     try {
@@ -65,7 +82,24 @@ export default function AdminDashboard() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to load admin data."); }
   }, [api]);
 
-  useEffect(() => onAuthStateChanged(auth, (nextUser) => { setUser(nextUser); setReady(true); if (nextUser) void load(); }), [load]);
+  useEffect(() => onAuthStateChanged(auth, (nextUser) => {
+    setUser(nextUser); setReady(true);
+    if (nextUser) void load();
+    else { setProducts([]); setOrders([]); setTab("overview"); }
+  }), [load]);
+
+  // Sign out after a period without any activity on this page.
+  useEffect(() => {
+    if (!user) return;
+    let lastActive = Date.now();
+    const markActive = () => { lastActive = Date.now(); };
+    const events = ["pointerdown", "keydown", "scroll", "pointermove"] as const;
+    events.forEach((name) => window.addEventListener(name, markActive, { passive: true }));
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActive > ADMIN_IDLE_MINUTES * 60 * 1000) void endSession(`You were signed out after ${ADMIN_IDLE_MINUTES} minutes without activity.`);
+    }, 30_000);
+    return () => { events.forEach((name) => window.removeEventListener(name, markActive)); window.clearInterval(timer); };
+  }, [user, endSession]);
 
   async function login(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
@@ -101,10 +135,11 @@ export default function AdminDashboard() {
     const form = new FormData(); form.append("image", file);
     const token = await auth.currentUser?.getIdToken();
     const response = await fetch("/api/admin/upload", { method: "POST", headers: { Authorization: `Bearer ${token ?? ""}` }, body: form });
+    await check(response);
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || typeof result.url !== "string") throw new Error(result.error ?? "Image upload failed.");
+    if (typeof result.url !== "string") throw new Error("Image upload failed.");
     return result.url;
-  }, []);
+  }, [check]);
 
   async function toggleFeatured(product: Product, featured: boolean) {
     setProducts((current) => current.map((item) => (item.id === product.id ? { ...item, featured } : item)));
@@ -143,13 +178,13 @@ export default function AdminDashboard() {
     );
   }
 
-  const titles: Record<Tab, string> = { overview: "Overview", products: "Products", storefront: "Storefront", orders: "Orders" };
+  const titles: Record<Tab, string> = { overview: "Overview", products: "Products", storefront: "Storefront", delivery: "Delivery", orders: "Orders" };
   return (
     <main className="admin-shell">
       <header className="admin-header">
         <Brand />
         <span className="admin-header-label">STORE MANAGEMENT</span>
-        <button onClick={() => signOut(auth)}>Sign out</button>
+        <button onClick={() => void endSession("You have signed out.")}>Sign out</button>
       </header>
       <div className="admin-layout">
         <nav className="admin-sidebar" aria-label="Admin sections">
@@ -261,6 +296,8 @@ export default function AdminDashboard() {
           )}
 
           {tab === "storefront" && <StorefrontPanel api={api} upload={uploadImage} products={products} onToggleFeatured={toggleFeatured} onMessage={setMessage} />}
+
+          {tab === "delivery" && <DeliveryPanel api={api} onMessage={setMessage} />}
 
           {tab === "orders" && (
             <div className="admin-panel">

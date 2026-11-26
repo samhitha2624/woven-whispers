@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import SafeImage from "@/components/SafeImage";
 import { CATEGORIES } from "@/lib/catalog/taxonomy";
 import { DEPARTMENTS, type Department, type Product } from "@/lib/catalog/types";
-import { formatINR, FREE_SHIPPING_MIN } from "@/lib/money";
+import { DEFAULT_DELIVERY, deliveryHighlight, type DeliverySettings } from "@/lib/delivery";
+import { formatINR } from "@/lib/money";
 import { DEFAULT_STOREFRONT_SETTINGS, type StorefrontSettings } from "@/lib/storefront-settings";
 import ProductCard from "./ProductCard";
 import ProductModal from "./ProductModal";
@@ -23,6 +24,8 @@ type StorefrontProps = {
   /** "error" when the server could not load products; an empty "ok" list means nothing has been added yet. */
   catalogStatus?: "ok" | "error";
   settings?: StorefrontSettings;
+  /** Delivery charges set by the admin. */
+  delivery?: DeliverySettings;
   mode?: "home" | "catalog";
   initialDepartment?: DepartmentFilter;
   initialCategory?: string;
@@ -47,7 +50,7 @@ function readSavedBag(): CartItem[] {
   }
 }
 
-export default function Storefront({ products: catalog, catalogStatus = "ok", settings = DEFAULT_STOREFRONT_SETTINGS, mode = "home", initialDepartment = "All", initialCategory = "All" }: StorefrontProps) {
+export default function Storefront({ products: catalog, catalogStatus = "ok", settings = DEFAULT_STOREFRONT_SETTINGS, delivery = DEFAULT_DELIVERY, mode = "home", initialDepartment = "All", initialCategory = "All" }: StorefrontProps) {
   const router = useRouter();
   const departmentsWithProducts = DEPARTMENTS.filter((name) => catalog.some((item) => item.department === name));
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -235,7 +238,7 @@ export default function Storefront({ products: catalog, catalogStatus = "ok", se
 
   return (
     <main className="store">
-      <SiteHeader bagCount={bagCount} onOpenBag={() => setCartOpen(true)} />
+      <SiteHeader bagCount={bagCount} onOpenBag={() => setCartOpen(true)} delivery={delivery} />
 
       {mode === "home" ? (
         <>
@@ -255,7 +258,7 @@ export default function Storefront({ products: catalog, catalogStatus = "ok", se
           </section>
 
           <section className="perks" aria-label="Why shop with us">
-            <div><TruckIcon /><p><strong>Free delivery</strong><span>On orders above {formatINR(FREE_SHIPPING_MIN)}</span></p></div>
+            <div><TruckIcon /><p><strong>{deliveryHighlight(delivery)[0]}</strong><span>{deliveryHighlight(delivery)[1]}</span></p></div>
             <div><MapPinIcon /><p><strong>All-India shipping</strong><span>Every state and union territory</span></p></div>
             <div><ReturnIcon /><p><strong>Easy returns</strong><span>Hassle-free on unused items</span></p></div>
           </section>
@@ -340,8 +343,8 @@ export default function Storefront({ products: catalog, catalogStatus = "ok", se
         </section>
       )}
 
-      <SiteFooter />
-      {selected && <ProductModal key={selected.id} product={selected} onClose={() => setSelected(null)} onAdd={addToCart} />}
+      <SiteFooter delivery={delivery} />
+      {selected && <ProductModal key={selected.id} product={selected} delivery={delivery} onClose={() => setSelected(null)} onAdd={addToCart} />}
       {cartOpen && (
         <CartDrawer
           cart={bag}
@@ -350,9 +353,10 @@ export default function Storefront({ products: catalog, catalogStatus = "ok", se
           onQuantity={updateQuantity}
           onRemove={removeItem}
           onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }}
+          delivery={delivery}
         />
       )}
-      {checkoutOpen && <CheckoutModal cart={orderable} onClose={() => setCheckoutOpen(false)} onPlaced={() => { setCart((current) => current.filter((item) => !orderable.some((ordered) => ordered.id === item.id && ordered.size === item.size))); router.refresh(); }} />}
+      {checkoutOpen && <CheckoutModal cart={orderable} delivery={delivery} onClose={() => setCheckoutOpen(false)} onPlaced={() => { setCart((current) => current.filter((item) => !orderable.some((ordered) => ordered.id === item.id && ordered.size === item.size))); router.refresh(); }} />}
     </main>
   );
 }

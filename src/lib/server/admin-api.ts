@@ -4,7 +4,7 @@ import { MAX_PRODUCT_IMAGES, PRODUCT_LIMITS, isDepartment, type Product } from "
 
 export async function requireAdmin(request: Request) {
   const check = await checkAdminRequest(request);
-  if (!check.ok) return { error: Response.json({ error: check.error }, { status: check.status }) };
+  if (!check.ok) return { error: Response.json({ error: check.error, ...(check.code ? { code: check.code } : {}) }, { status: check.status }) };
   const db = getAdminDb();
   if (!db) return { error: Response.json({ error: "Firebase Admin is not configured." }, { status: 503 }) };
   return { db };

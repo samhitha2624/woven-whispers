@@ -2,6 +2,7 @@
 
 import SafeImage from "@/components/SafeImage";
 import type { Product } from "@/lib/catalog/types";
+import type { DeliverySettings } from "@/lib/delivery";
 import { calculateTotals } from "@/lib/money";
 import { ArrowIcon, CloseIcon } from "./icons";
 import Price from "./Price";
@@ -23,12 +24,13 @@ type CartDrawerProps = {
   onQuantity: (id: string, size: string, change: number) => void;
   onRemove: (id: string, size: string) => void;
   onCheckout: () => void;
+  delivery: DeliverySettings;
 };
 
-export default function CartDrawer({ cart, notice, onClose, onQuantity, onRemove, onCheckout }: CartDrawerProps) {
+export default function CartDrawer({ cart, notice, onClose, onQuantity, onRemove, onCheckout, delivery }: CartDrawerProps) {
   const orderable = cart.filter((item) => !item.issue);
   const blocked = cart.length - orderable.length;
-  const totals = calculateTotals(orderable.map((item) => ({ price: item.price, mrp: item.mrp, quantity: item.quantity })));
+  const totals = calculateTotals(orderable.map((item) => ({ price: item.price, mrp: item.mrp, quantity: item.quantity })), delivery);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -74,7 +76,7 @@ export default function CartDrawer({ cart, notice, onClose, onQuantity, onRemove
             </div>
             <div className="cart-summary">
               {blocked > 0 && <p className="cart-issue">{blocked === 1 ? "1 item needs" : `${blocked} items need`} your attention before checkout.</p>}
-              {orderable.length > 0 && <PriceBreakdown totals={totals} showFreeShippingProgress />}
+              {orderable.length > 0 && <PriceBreakdown totals={totals} showFreeShippingProgress delivery={delivery} />}
               <button className="primary-button full-width" onClick={onCheckout} disabled={blocked > 0 || orderable.length === 0}>Checkout<ArrowIcon /></button>
               <p className="checkout-disclaimer">Pay securely with UPI, cards, netbanking or wallets via Razorpay, or cash on delivery.</p>
             </div>

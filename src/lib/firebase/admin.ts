@@ -1,6 +1,7 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
+import { ADMIN_MAX_SESSION_HOURS, SESSION_EXPIRED_CODE } from "@/lib/admin-session";
 
 function getAdminApp() {
   const projectId = process.env.FIREBASE_PROJECT_ID;
@@ -27,7 +28,7 @@ export function getAdminDb() {
   return app ? getFirestore(app) : null;
 }
 
-export type AdminCheck = { ok: true } | { ok: false; status: 401 | 403 | 503; error: string };
+export type AdminCheck = { ok: true } | { ok: false; status: 401 | 403 | 503; error: string; code?: string };
 
 /**
  * Verifies the Firebase ID token on an admin request and checks the UID allowlist.
@@ -42,11 +43,18 @@ export async function checkAdminRequest(request: Request): Promise<AdminCheck> {
   const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
   if (!token) return { ok: false, status: 401, error: "Please sign in again." };
   let uid: string;
+  let signedInAt: number;
   try {
-    uid = (await getAuth(app).verifyIdToken(token, true)).uid;
+    const decoded = await getAuth(app).verifyIdToken(token, true);
+    uid = decoded.uid;
+    signedInAt = decoded.auth_time * 1000;
   } catch (error) {
     console.error("Admin token verification failed", error);
     return { ok: false, status: 401, error: "Your session could not be verified. Sign out and sign in again. If this keeps happening, check that FIREBASE_PROJECT_ID matches NEXT_PUBLIC_FIREBASE_PROJECT_ID." };
+  }
+  // ID tokens refresh themselves every hour, so a sign-in could otherwise last forever.
+  if (Date.now() - signedInAt > ADMIN_MAX_SESSION_HOURS * 60 * 60 * 1000) {
+    return { ok: false, status: 401, error: `Your admin session has expired (${ADMIN_MAX_SESSION_HOURS} hours). Please sign in again.`, code: SESSION_EXPIRED_CODE };
   }
   if (allowedUids.length === 0) {
     return { ok: false, status: 503, error: `Server setup incomplete: add ADMIN_UIDS=${uid} to .env.local, then restart the server.` };

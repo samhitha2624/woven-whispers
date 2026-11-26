@@ -1,6 +1,6 @@
 import { getAnalytics, type Analytics } from "firebase/analytics";
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { browserSessionPersistence, getAuth, inMemoryPersistence, initializeAuth, type Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -14,6 +14,19 @@ const firebaseConfig = {
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-export const auth = getAuth(app);
+/**
+ * Admin sign-in lasts only for this browser tab: closing the tab signs out, and sign-ins saved by older
+ * versions (which kept admins signed in indefinitely) are ignored. Idle and maximum session limits are
+ * enforced by the admin dashboard and the server.
+ */
+function createAuth(): Auth {
+  try {
+    return initializeAuth(app, { persistence: typeof window === "undefined" ? inMemoryPersistence : browserSessionPersistence });
+  } catch {
+    return getAuth(app); // Already initialised (e.g. after a hot reload in development).
+  }
+}
+
+export const auth = createAuth();
 export const analytics: Analytics | null =
   typeof window === "undefined" ? null : getAnalytics(app);

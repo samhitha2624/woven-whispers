@@ -125,3 +125,8 @@
 .price-hint.is-error { color: #b3261e; font-weight: 600; }
 .size-presets button.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .table-tag { background: var(--accent-soft); border-radius: 2px; color: var(--accent); display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; margin-left: 6px; padding: 2px 6px; text-transform: uppercase; }
+
+/* Delivery charges */
+.delivery-preview { background: var(--cream); border: 1px solid var(--line); margin-top: 18px; padding: 12px 16px; }
+.delivery-preview p { margin: 4px 0; }
+.delivery-preview .admin-error { color: var(--accent-dark); }

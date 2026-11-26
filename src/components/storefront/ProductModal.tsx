@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Product } from "@/lib/catalog/types";
-import { formatINR, FREE_SHIPPING_MIN } from "@/lib/money";
+import { deliveryPromise, type DeliverySettings } from "@/lib/delivery";
 import { ArrowIcon, CloseIcon, TruckIcon } from "./icons";
 import ProductGallery from "./ProductGallery";
 import Price from "./Price";
@@ -10,7 +10,7 @@ import Price from "./Price";
 /** Descriptions longer than this (or with several paragraphs) start collapsed with a "Read more" toggle. */
 const COLLAPSE_AFTER_CHARS = 240;
 
-export default function ProductModal({ product, onClose, onAdd }: { product: Product; onClose: () => void; onAdd: (product: Product, size: string) => void }) {
+export default function ProductModal({ product, delivery, onClose, onAdd }: { product: Product; delivery: DeliverySettings; onClose: () => void; onAdd: (product: Product, size: string) => void }) {
   const [size, setSize] = useState(product.sizes[0] ?? "");
   const [expanded, setExpanded] = useState(false);
   const soldOut = product.stock === 0;
@@ -71,7 +71,7 @@ export default function ProductModal({ product, onClose, onAdd }: { product: Pro
             <button className="primary-button full-width" disabled={!size || soldOut} onClick={() => onAdd(product, size)}>
               {soldOut ? "Sold out" : !size ? "Currently unavailable" : "Add to bag"} {!soldOut && size && <ArrowIcon />}
             </button>
-            <p className="modal-note"><TruckIcon size={18} /> Free delivery across India on orders above {formatINR(FREE_SHIPPING_MIN)}</p>
+            <p className="modal-note"><TruckIcon size={18} /> {deliveryPromise(delivery)}</p>
           </div>
         </div>
       </div>

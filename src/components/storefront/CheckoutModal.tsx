@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import SafeImage from "@/components/SafeImage";
 import { INDIAN_STATES } from "@/lib/india";
+import type { DeliverySettings } from "@/lib/delivery";
 import { calculateTotals, formatINR, type OrderTotals } from "@/lib/money";
 import { describePayment, type PaymentMethod, type PaymentRecord } from "@/lib/payment";
 import { orderReference, rememberOrder } from "@/lib/orders";
@@ -34,7 +35,7 @@ async function postJson(url: string, body: unknown) {
 }
 const STEPS = ["Delivery", "Payment", "Confirmation"];
 
-export default function CheckoutModal({ cart, onClose, onPlaced }: { cart: CartItem[]; onClose: () => void; onPlaced: () => void }) {
+export default function CheckoutModal({ cart, delivery, onClose, onPlaced }: { cart: CartItem[]; delivery: DeliverySettings; onClose: () => void; onPlaced: () => void }) {
   const [customer, setCustomer] = useState(initial);
   const [step, setStep] = useState<Step>("details");
   const [method, setMethod] = useState<PaymentMethod>("razorpay");
@@ -44,7 +45,7 @@ export default function CheckoutModal({ cart, onClose, onPlaced }: { cart: CartI
   const [order, setOrder] = useState<PlacedOrder | null>(null);
   // Snapshot of the estimate at the moment the order was placed, to explain any price change.
   const [estimate, setEstimate] = useState<number | null>(null);
-  const totals = calculateTotals(cart.map((item) => ({ price: item.price, mrp: item.mrp, quantity: item.quantity })));
+  const totals = calculateTotals(cart.map((item) => ({ price: item.price, mrp: item.mrp, quantity: item.quantity })), delivery);
   const field = (key: keyof Customer) => ({ value: customer[key], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setCustomer({ ...customer, [key]: event.target.value }) });
 
   useEffect(() => {
@@ -169,7 +170,7 @@ export default function CheckoutModal({ cart, onClose, onPlaced }: { cart: CartI
             )}
             <div className="success-summary">
               {summaryLines(order.items.map((line, i) => ({ key: `${i}`, name: line.name, size: line.size, quantity: line.quantity, price: line.unitPrice, mrp: line.unitMrp, image: line.image })))}
-              <PriceBreakdown totals={order} totalLabel={order.payment.method === "cod" ? "Order total" : "Amount paid"} />
+              <PriceBreakdown totals={order} totalLabel={order.payment.method === "cod" ? "Order total" : "Amount paid"} delivery={delivery} />
             </div>
             <div className="checkout-success-actions">
               <Link className="secondary-button" href={`/track?order=${orderReference(order.id)}`}>Track your order</Link>
@@ -229,7 +230,7 @@ export default function CheckoutModal({ cart, onClose, onPlaced }: { cart: CartI
               <aside className="checkout-summary" aria-label="Order summary">
                 <h3>Order summary</h3>
                 {summaryLines(cart.map((item) => ({ key: `${item.id}-${item.size}`, name: item.name, size: item.size, quantity: item.quantity, price: item.price, mrp: item.mrp, image: item.image })))}
-                <PriceBreakdown totals={totals} showFreeShippingProgress={step === "details"} />
+                <PriceBreakdown totals={totals} showFreeShippingProgress={step === "details"} delivery={delivery} />
                 {error && <p className="checkout-error" role="alert">{error}</p>}
                 {step === "details" ? (
                   <button type="submit" form="checkout-form" className="primary-button full-width">Continue to payment<ArrowIcon /></button>

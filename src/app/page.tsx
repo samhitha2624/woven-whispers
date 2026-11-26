@@ -1,10 +1,10 @@
 import Storefront from "@/components/storefront/Storefront";
-import { getCatalog, getStorefrontSettings } from "@/lib/server/storefront";
+import { getCatalog, getDeliverySettings, getStorefrontSettings } from "@/lib/server/storefront";
 
-// Render on every request so admin changes to products and home page photos show up immediately.
+// Render on every request so admin changes to products, home page photos and delivery charges show up immediately.
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [catalog, settings] = await Promise.all([getCatalog(), getStorefrontSettings()]);
-  return <Storefront products={catalog.products} catalogStatus={catalog.status} settings={settings} />;
+  const [catalog, settings, delivery] = await Promise.all([getCatalog(), getStorefrontSettings(), getDeliverySettings()]);
+  return <Storefront products={catalog.products} catalogStatus={catalog.status} settings={settings} delivery={delivery} />;
 }

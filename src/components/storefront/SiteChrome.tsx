@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Brand, { BRAND_NAME } from "@/components/Brand";
 import type { Department } from "@/lib/catalog/types";
-import { formatINR, FREE_SHIPPING_MIN } from "@/lib/money";
+import { deliveryHighlight, deliveryPromise, type DeliverySettings } from "@/lib/delivery";
 import { BagIcon, SearchIcon } from "./icons";
 
 export const catalogHref = (department?: Department, category?: string) => {
@@ -13,11 +13,14 @@ export const catalogHref = (department?: Department, category?: string) => {
   return query ? `/products?${query}` : "/products";
 };
 
-/** Announcement bar + sticky header. The bag button only renders when `onOpenBag` is given. */
-export function SiteHeader({ bagCount = 0, onOpenBag }: { bagCount?: number; onOpenBag?: () => void }) {
+/**
+ * Announcement bar + sticky header. The bag button only renders when `onOpenBag` is given.
+ * Without `delivery` (loading and error screens) the bar avoids quoting a charge that may be out of date.
+ */
+export function SiteHeader({ bagCount = 0, onOpenBag, delivery }: { bagCount?: number; onOpenBag?: () => void; delivery?: DeliverySettings }) {
   return (
     <>
-      <div className="announcement">Free delivery across India on orders above {formatINR(FREE_SHIPPING_MIN)}</div>
+      <div className="announcement">{delivery ? deliveryPromise(delivery) : "Delivered to every state and union territory in India"}</div>
       <header className="site-header">
         <div className="site-header-inner">
           <nav className="main-nav" aria-label="Main navigation">
@@ -49,7 +52,7 @@ export function SiteHeader({ bagCount = 0, onOpenBag }: { bagCount?: number; onO
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({ delivery }: { delivery?: DeliverySettings }) {
   return (
     <footer className="site-footer">
       <div className="footer-grid">
@@ -73,7 +76,7 @@ export function SiteFooter() {
         </div>
         <div>
           <h4>Help</h4>
-          <p>Free delivery above {formatINR(FREE_SHIPPING_MIN)}</p>
+          {delivery && <p>{deliveryHighlight(delivery).join(" ")}</p>}
           <p>Shipping to all states &amp; UTs</p>
           <Link href="/track">Track your order</Link>
           <Link href="/#story">Our story</Link>

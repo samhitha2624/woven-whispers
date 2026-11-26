@@ -1,17 +1,18 @@
+import type { DeliverySettings } from "./delivery";
+
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
 export const CURRENCY = "INR";
-export const FREE_SHIPPING_MIN = 999;
-export const SHIPPING_FEE = 79;
 
 /** Formats whole rupees in Indian digit grouping, e.g. ₹12,499. */
 export function formatINR(rupees: number) {
   return inr.format(rupees);
 }
 
-/** Delivery charge for an order subtotal (after discounts). */
-export function shippingFor(subtotal: number) {
-  return subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
+/** Delivery charge for an order subtotal (after discounts), using the admin's delivery settings. */
+export function deliveryFeeFor(subtotal: number, delivery: DeliverySettings) {
+  if (delivery.fee === 0) return 0;
+  return delivery.freeAbove !== null && subtotal >= delivery.freeAbove ? 0 : delivery.fee;
 }
 
 /** The original price (MRP) to show struck through, or null when the item isn't discounted. */
@@ -44,7 +45,7 @@ export type OrderTotals = {
  * One source of truth for order maths, used by the bag, the checkout and the server. Works in paise
  * internally so fractional legacy prices can never cause rounding drift.
  */
-export function calculateTotals(lines: PricedLine[]): OrderTotals {
+export function calculateTotals(lines: PricedLine[], delivery: DeliverySettings): OrderTotals {
   let mrpPaise = 0;
   let subtotalPaise = 0;
   let itemCount = 0;
@@ -56,7 +57,7 @@ export function calculateTotals(lines: PricedLine[]): OrderTotals {
     itemCount += line.quantity;
   }
   const subtotal = subtotalPaise / 100;
-  const shipping = itemCount ? shippingFor(subtotal) : 0;
+  const shipping = itemCount ? deliveryFeeFor(subtotal, delivery) : 0;
   return {
     mrpTotal: mrpPaise / 100,
     discount: (mrpPaise - subtotalPaise) / 100,
@@ -64,6 +65,6 @@ export function calculateTotals(lines: PricedLine[]): OrderTotals {
     shipping,
     total: (subtotalPaise + shipping * 100) / 100,
     itemCount,
-    toFreeShipping: itemCount && subtotal < FREE_SHIPPING_MIN ? FREE_SHIPPING_MIN - subtotal : 0,
+    toFreeShipping: itemCount && shipping > 0 && delivery.freeAbove !== null ? delivery.freeAbove - subtotal : 0,
   };
 }
